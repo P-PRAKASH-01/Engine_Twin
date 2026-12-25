@@ -386,25 +386,37 @@ export const SimulationPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Glowing animated green sparkline waveform */}
+              {/* Dynamic RUL trend sparkline */}
               <div className="w-24 h-10">
                 <svg className="w-full h-full overflow-visible" viewBox="0 0 100 40">
                   <path
-                    d="M 0 35 Q 25 15, 50 25 T 100 8"
+                    d={isNormal ? 'M 0 22 Q 25 18, 50 19 T 100 14' : 'M 0 10 Q 30 14, 55 24 T 100 35'}
                     fill="none"
-                    stroke="#10b981"
+                    stroke={isNormal ? '#10b981' : '#f43f5e'}
                     strokeWidth="2.5"
                     strokeLinecap="round"
-                    className="drop-shadow-[0_0_8px_rgba(16,185,129,0.7)]"
+                    className={
+                      isNormal
+                        ? 'drop-shadow-[0_0_8px_rgba(16,185,129,0.7)]'
+                        : 'drop-shadow-[0_0_8px_rgba(244,63,94,0.7)]'
+                    }
                   />
                   <path
-                    d="M 0 35 Q 25 15, 50 25 T 100 8 L 100 40 L 0 40 Z"
-                    fill="url(#sparklineGrad)"
+                    d={
+                      isNormal
+                        ? 'M 0 22 Q 25 18, 50 19 T 100 14 L 100 40 L 0 40 Z'
+                        : 'M 0 10 Q 30 14, 55 24 T 100 35 L 100 40 L 0 40 Z'
+                    }
+                    fill={isNormal ? 'url(#sparklineGradOk)' : 'url(#sparklineGradWarn)'}
                     opacity="0.3"
                   />
                   <defs>
-                    <linearGradient id="sparklineGrad" x1="0" y1="0" x2="0" y2="1">
+                    <linearGradient id="sparklineGradOk" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#10b981" />
+                      <stop offset="100%" stopColor="transparent" />
+                    </linearGradient>
+                    <linearGradient id="sparklineGradWarn" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#f43f5e" />
                       <stop offset="100%" stopColor="transparent" />
                     </linearGradient>
                   </defs>

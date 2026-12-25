@@ -26,26 +26,29 @@ export const ChannelGrid: React.FC<ChannelGridProps> = ({
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs font-mono">
           <thead>
-            <tr className="border-b border-slate-800 text-[10px] text-slate-400">
-              <th className="py-1 px-2">CHANNEL</th>
-              <th className="py-1 px-2">MEASURED (Y_meas)</th>
-              <th className="py-1 px-2">REFERENCE (Y_ref)</th>
-              <th className="py-1 px-2">RESIDUAL (Δ)</th>
-              <th className="py-1 px-2 text-center">TREND (15s)</th>
-              <th className="py-1 px-2 text-center">QUALITY (q_i)</th>
-              <th className="py-1 px-2">PLAUSIBLE LIMITS</th>
+            <tr className="border-b border-slate-800 text-[10px] text-slate-400 uppercase">
+              <th className="py-1.5 px-2">Sensor Channel</th>
+              <th className="py-1.5 px-2">Live Reading</th>
+              <th className="py-1.5 px-2">Baseline</th>
+              <th className="py-1.5 px-2">Deviation</th>
+              <th className="py-1.5 px-2 text-center">15s Trend</th>
+              <th className="py-1.5 px-2 text-center">Signal Quality</th>
+              <th className="py-1.5 px-2">Safe Range</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/60">
             {ORDERED_CHANNELS.map((ch) => {
               const cfg = CHANNEL_CONFIGS[ch];
               const isMap = ch === 'manifold_pressure';
+              const isFuel = ch === 'fuel_flow';
+              const scale = isMap ? 1 / 1000.0 : isFuel ? 3600.0 : 1.0;
+              const unitLabel = isFuel ? 'kg/h' : cfg.unit;
 
-              // Convert manifold pressure from Pa to kPa for display
+              // Convert manifold pressure (Pa -> kPa) and fuel flow (kg/s -> kg/h) for readable display
               const rawMeas = measurements[ch];
               const rawRef = reference[ch];
-              const meas = isMap && rawMeas !== undefined ? rawMeas / 1000.0 : rawMeas;
-              const ref = isMap && rawRef !== undefined ? rawRef / 1000.0 : rawRef;
+              const meas = rawMeas !== undefined ? rawMeas * scale : undefined;
+              const ref = rawRef !== undefined ? rawRef * scale : undefined;
               const diff = meas !== undefined && ref !== undefined ? meas - ref : 0;
 
               const q = qualities[ch] ?? 1.0;
@@ -55,10 +58,7 @@ export const ChannelGrid: React.FC<ChannelGridProps> = ({
               const histWindow = telemetryHistory.slice(-16);
               let sparklinePath = '';
               if (histWindow.length > 2) {
-                const vals = histWindow.map((f) => {
-                  const val = f.raw_measurements[ch];
-                  return isMap ? val / 1000.0 : val;
-                });
+                const vals = histWindow.map((f) => f.raw_measurements[ch] * scale);
                 const minV = Math.min(...vals);
                 const maxV = Math.max(...vals);
                 const span = maxV - minV || 1.0;
@@ -78,22 +78,27 @@ export const ChannelGrid: React.FC<ChannelGridProps> = ({
               // Plausible range limits string in standardized units
               const rangeStr = isMap
                 ? `${(cfg.plausibleRange[0] / 1000).toFixed(0)} - ${(cfg.plausibleRange[1] / 1000).toFixed(0)} kPa`
+                : isFuel
+                ? `${(cfg.plausibleRange[0] * 3600).toFixed(1)} - ${(cfg.plausibleRange[1] * 3600).toFixed(1)} kg/h`
                 : `${cfg.plausibleRange[0]} - ${cfg.plausibleRange[1]} ${cfg.unit}`;
+
+              const fmtVal = (v: number) => (isFuel ? v.toFixed(2) : v.toFixed(1));
+              const tol = cfg.nominalToleranceSigma * cfg.noiseStd * scale;
 
               return (
                 <tr key={ch} className="hover:bg-slate-800/40 transition-colors">
                   <td className="py-1.5 px-2 font-medium text-slate-300">
                     <span className="text-sky-400 font-semibold">{cfg.name}</span>{' '}
-                    <span className="text-[10px] text-slate-500">[{cfg.unit}]</span>
+                    <span className="text-[10px] text-slate-500">[{unitLabel}]</span>
                   </td>
                   <td className={`py-1.5 px-2 font-bold tabular-nums ${isCompromised ? 'text-rose-400' : 'text-slate-100'}`}>
-                    {meas !== undefined ? (typeof meas === 'number' ? (ch === 'fuel_flow' ? meas.toFixed(5) : meas.toFixed(1)) : meas) : '---'}
+                    {meas !== undefined ? (typeof meas === 'number' ? fmtVal(meas) : meas) : '---'}
                   </td>
                   <td className="py-1.5 px-2 text-slate-400 tabular-nums">
-                    {ref !== undefined ? (ch === 'fuel_flow' ? ref.toFixed(5) : ref.toFixed(1)) : '---'}
+                    {ref !== undefined ? fmtVal(ref) : '---'}
                   </td>
-                  <td className={`py-1.5 px-2 tabular-nums ${Math.abs(diff) > (isMap ? (cfg.nominalToleranceSigma * cfg.noiseStd) / 1000 : cfg.nominalToleranceSigma * cfg.noiseStd) ? 'text-amber-400 font-semibold' : 'text-slate-400'}`}>
-                    {diff > 0 ? `+${ch === 'fuel_flow' ? diff.toFixed(5) : diff.toFixed(1)}` : ch === 'fuel_flow' ? diff.toFixed(5) : diff.toFixed(1)}
+                  <td className={`py-1.5 px-2 tabular-nums ${Math.abs(diff) > tol ? 'text-amber-400 font-semibold' : 'text-slate-400'}`}>
+                    {diff > 0 ? `+${fmtVal(diff)}` : fmtVal(diff)}
                   </td>
                   <td className="py-1.5 px-2 text-center">
                     {sparklinePath ? (
@@ -115,7 +120,7 @@ export const ChannelGrid: React.FC<ChannelGridProps> = ({
                             : 'bg-red-950/80 border-red-800 text-red-300'
                         }`}
                       >
-                        {q.toFixed(3)}
+                        {q >= 0.8 ? 'OK' : q >= 0.4 ? 'WARN' : 'FAULT'} ({Math.round(q * 100)}%)
                       </span>
                       <div className="w-10 h-1 bg-slate-800 rounded mt-0.5 overflow-hidden">
                         <div

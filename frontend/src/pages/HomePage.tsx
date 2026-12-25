@@ -17,6 +17,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useSimulation } from '../context/SimulationContext';
+import { EngineGlbViewer } from '../components/EngineGlbViewer';
 
 interface HomePageProps {
   onLaunchSimulation: () => void;
@@ -182,11 +183,11 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="lg:col-span-7 xl:col-span-7 relative w-full flex items-center justify-center">
             {/* Image Canvas Container */}
             <div className="relative w-full aspect-[2/1] sm:aspect-[2/1] max-w-3xl mx-auto rounded-2xl overflow-hidden border border-slate-800/80 shadow-[0_0_50px_rgba(6,182,212,0.2)] bg-[#070c17]">
-              {/* Clean 3D Aero-Piston Engine with Holographic Twin & Pedestal */}
-              <img
-                src="/home-engine-twin.jpg"
-                alt="Digital Twin Aero-Piston Engine with Holographic HUD"
-                className="w-full h-full object-contain object-center filter saturate-[1.1] contrast-[1.04]"
+              {/* Interactive 3D MALE UAV 4-Stroke Boxer Engine (GLB) */}
+              <EngineGlbViewer
+                modelUrl="/models/male_uav_4stroke_engine.glb"
+                fallbackImageUrl="/home-engine-twin.jpg"
+                egtCelsius={raw?.egt}
               />
 
               {/* Subtle ambient edge vignettes */}

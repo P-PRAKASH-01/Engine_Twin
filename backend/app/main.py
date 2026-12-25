@@ -214,11 +214,13 @@ def predict(req: PredictRequest):
         res_importance = FEATURE_IMPORTANCES.get(res_col, 0.05)
         attr_weight = (z_score + 0.1) * res_importance
         total_attribution_weight += attr_weight
+        raw_res = feat.get(res_col, 0.0)
+        safe_res = 0.0 if (raw_res is None or np.isnan(raw_res)) else float(raw_res)
         channel_attributions.append({
             "channel": ch,
             "name": CHANNEL_DISPLAY_NAMES.get(ch, ch),
             "raw_weight": attr_weight,
-            "residual": float(feat.get(res_col, 0.0) or 0.0),
+            "residual": safe_res,
             "z_score": round(float(z_score), 2),
         })
 
