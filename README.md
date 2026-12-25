@@ -3,7 +3,7 @@
 **Project:** ENGINE-TWIN  
 **Domain:** AI-Enabled Digital Twin for Health Monitoring, Fault Prediction, and Mission Reliability Enhancement of Aero Piston Engines used in Medium-Altitude Long-Endurance (MALE) Unmanned Aerial Vehicles (UAVs).  
 **Active Production Digital Twin Root:** [`Engine/v0.2/`](./Engine/v0.2/)  
-**Workspace Architecture Status:** Phase 4C Complete & Audited; Scaffolding Ready for UI/UX Frontend & Backend APIs.  
+**Status:** Full-Stack Operational (FastAPI Diagnostic Service + React/Three.js 3D Cockpit & Simulation)
 
 ---
 
@@ -30,28 +30,25 @@ Digital Twin/                                  # Workspace Root
 │   ├── README.md                              # Model guide & phase summary
 │   ├── scenario_heldout_classifier.joblib     # Production 80-tree Random Forest Multi-Class Classifier
 │   ├── engine_heldout_classifier.joblib       # Production Engine-Held-Out Classifier Pipeline
-│   └── phases/                                # Phase-by-phase directories
-│       ├── phase1/                            # Feature matrix, baseline pipeline & summary
-│       ├── phase2/                            # RUL estimation model & performance metrics
-│       ├── phase3/                            # Diagnostic benchmarks, seed ablations & audits
-│       └── phase4/                            # Continuous EHI & SDQI health formulation
+│   └── phases/                                # Phase-by-phase directories (phase1 – phase4)
 │
 ├── config/                                    # Workspace configuration
 │   └── workspace_config.json
 │
-├── docs/                                      # System Architecture & Technical Specifications
+├── docs/                                    # System Architecture & Technical Specifications
 │   ├── architecture/overview.md               # Digital twin mathematical formulation
 │   ├── dataset/dataset_spec.md                # 960-scenario synthetic dataset specification
 │   ├── experiments/phase_summary.md           # Progression from Phase 1 through Phase 4C
 │   └── frontend-backend-contract.md           # REST & WebSocket streaming protocol
 │
-├── backend/                                   # FastAPI Digital Twin Backend
+├── backend/                                   # FastAPI Digital Twin Backend (port 8000)
 │   ├── README.md                              # Backend developer guide
-│   └── app/                                   # REST endpoints (/api/health, /api/predict), schemas
+│   └── app/main.py                            # /api/health, /api/predict, /api/scenarios, /api/engines
 │
-├── frontend/                                  # React + Vite + TypeScript Cockpit Application
-│   ├── package.json                           # React 18, Vite, Tailwind, Recharts, Lucide
-│   └── src/                                   # Real-time cockpit, kinematics, 3D twin, charts
+├── frontend/                                  # React + Vite + TypeScript + Three.js Cockpit (port 3000)
+│   ├── package.json                           # React 18, Vite, Tailwind, Recharts, Three.js
+│   ├── public/models/                         # 3D glTF 2.0 (.glb) MALE UAV 4-Stroke Boxer Engine
+│   └── src/                                   # Real-time cockpit, 3D GLB twin, kinematics, charts
 │
 ├── scripts/                                   # Workspace Automation
 │   └── validate_workspace.py                  # Automated architecture & test verification
@@ -64,27 +61,26 @@ Digital Twin/                                  # Workspace Root
 └── report/                                    # Academic & Research Deliverables
     └── ENGINE_TWIN_Project_Report.pdf         # Comprehensive project technical report
 ```
-│   │
-│   └── [Legacy Dataset v0.1.0 Archive]        # Historical 240-scenario prototype
-│
-└── [Legacy NASA C-MAPSS Phase 1/2 Archive]    # Turbofan benchmark degradation research
-    ├── data/raw/                              # Raw C-MAPSS text files
-    ├── artifacts/                             # Phase 1/2 RUL models and feature matrices
-    └── src/                                   # Phase 1/2 pipeline scripts
-```
 
 ---
 
-## 2. Core Capabilities & Health Indices
+## 2. Key Capabilities
 
-The active digital twin core in `Engine/v0.2/` provides a dual-index health monitoring architecture:
+### 2.1. Interactive 3D CAD & Kinematic Digital Twin
+1. **Home Page 3D GLB Viewer ([`EngineGlbViewer.tsx`](./frontend/src/components/EngineGlbViewer.tsx)):**  
+   Renders the 4-stroke horizontally opposed turbocharged boxer engine ([`male_uav_4stroke_engine.glb`](./frontend/public/models/male_uav_4stroke_engine.glb)) with PBR studio lighting, damped orbit controls, and live floating telemetry badges.
+2. **Hybrid 3D Simulation Twin ([`Engine3DCanvas.tsx`](./frontend/src/features/simulation/Engine3DCanvas.tsx)):**  
+   Combines the 11-assembly glTF 2.0 CAD exterior with live internal 4-stroke kinematics inside translucent cylinder bores (crankshaft, 4 pistons, connecting rods, valves, spark flashes, and stroke-colored combustion gas), CHT/EGT thermal heating glow, a 3-blade aerodynamic propeller (`2.43` reduction ratio), **X-Ray** mode, **Explode** view, and camera presets.
 
+### 2.2. Health Monitoring, Telemetry & Fault Diagnostics
 1. **Engine Health Index (EHI, 0–100):**  
-   Measures deviation of 10 physical engine channels ($\text{RPM}, \text{MAP}, \text{CHT}, \text{EGT}, \text{Oil Temp}, \text{Oil Pressure}, \text{Fuel Flow}, \text{Power}, \text{Torque}, \text{Vibration}$) against a dynamic healthy surrogate conditioned on operating conditions (Throttle, Altitude, Ambient Temp, Ambient Pressure, Air Density). Includes causal first-order thermal lag filtering and online baseline adaptation with rollback safeguards.
+   Tracks deviation across 10 physical channels (`RPM`, `MAP`, `CHT`, `EGT`, `Oil Temp`, `Oil Pressure`, `Fuel Flow`, `Power`, `Torque`, `Vibration`) against a dynamic healthy baseline conditioned on operating inputs.
 2. **Sensor Data Quality Index (SDQI, 0–100):**  
-   Evaluates sensor plausibility, rate-of-change, stuck signals, and dropout across composite and worst-channel dimensions, gating the EHI to prevent false alarms or masking under degraded sensor telemetry.
-3. **8-Class Fault Diagnosis Classifier:**  
-   Balanced Random Forest classifier detecting:
+   Evaluates sensor plausibility, rate-of-change, stuck signals, and dropout (`NaN`-safe handling in `/api/predict`) with clear `OK` / `WARN` / `FAULT` indicators in [`ChannelGrid.tsx`](./frontend/src/components/instruments/ChannelGrid.tsx).
+3. **Interactive Telemetry & Baseline Trends ([`LiveTelemetryChart.tsx`](./frontend/src/features/simulation/LiveTelemetryChart.tsx)):**  
+   Supports normalized multi-channel overview with engineering-unit tooltips, single-channel focus (`°C`, `bar`, `mm/s`, `RPM`, `kg/h`), and a **Predicted Trend** overlay comparing live readings against the Digital Twin baseline.
+4. **8-Class Fault Diagnosis Classifier:**  
+   Random Forest pipeline (`39` features) detecting:
    - `normal`
    - `combustion_irregularity`
    - `thermal_abnormality`
@@ -98,24 +94,39 @@ The active digital twin core in `Engine/v0.2/` provides a dual-index health moni
 
 ## 3. Quickstart & Verification
 
-### 3.1. Environment Setup
+### 3.1. Install Dependencies
 ```bash
-# Install core Python dependencies
+# Python backend & ML dependencies
 pip install -r requirements.txt
+
+# Frontend dependencies
+cd frontend
+npm install
 ```
 
-### 3.2. Run Automated Verification & Tests
+### 3.2. Run the Full-Stack Application
+Start the FastAPI backend (`http://127.0.0.1:8000`) and Vite frontend (`http://127.0.0.1:3000`):
 ```bash
-# Run workspace architecture & test verification script
-python scripts/validate_workspace.py
+# Terminal 1 — Backend API (from workspace root)
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 
-# Or run unit tests directly via unittest discovery
+# Terminal 2 — Frontend UI
+cd frontend
+npm run dev -- --host 127.0.0.1 --port 3000
+```
+Open `http://127.0.0.1:3000/` in your browser (Vite proxies `/api` and `/ws` requests to `localhost:8000`).
+
+### 3.3. Run Automated Tests & Builds
+```bash
+# Frontend unit tests (25 tests across 5 files) & production build
+cd frontend
+npx vitest run
+npm run build
+
+# Dataset & core engine unit tests (from workspace root)
+python scripts/validate_workspace.py
 python -m unittest discover -s Engine/v0.2/tests
 ```
-All **32 unit tests** pass cleanly in ~23 seconds.
-
-### 3.3. Start Backend & Frontend (Roadmap)
-See [`backend/README.md`](./backend/README.md) and [`frontend/README.md`](./frontend/README.md) for upcoming service startup commands.
 
 ---
 
